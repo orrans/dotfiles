@@ -6,7 +6,7 @@
 import = ["shared.toml"]
 
 [window]
-decorations = "Transparent"
+# decorations = "Transparent"
 # Lets the Opt bindings below reach the terminal instead of typing symbols
 option_as_alt = "Both"
 
@@ -95,6 +95,18 @@ chars = "\u0002E"
 key = "P"
 mods = "Command|Shift"
 chars = "\u0002s"
+
+# tx preset/project picker: Cmd+Shift+T
+[[keyboard.bindings]]
+key = "T"
+mods = "Command|Shift"
+chars = "\u0002N"
+
+# Claude Code sessions picker: Cmd+Shift+O
+[[keyboard.bindings]]
+key = "O"
+mods = "Command|Shift"
+chars = "\u0002a"
 
 # ==============================================================================
 # vim bindings

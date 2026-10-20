@@ -2,6 +2,9 @@
 
 # debug: true
 check_updates: true
+env_command:
+  command: out="$(dotenvx get -f ~/.dotfiles/.env --format eval-export)" && eval "$out"
+  shell: zsh
 defaults:
   type:
     github-release:
@@ -32,6 +35,15 @@ install:
     opts:
       command: ln -sfn "tmux_{{ .DeviceIDAlias }}.yml" "$DOTFILES/.config/tmux_local.yml" && stow -R -d "$DOTFILES" -t ~ .
       update_command: ln -sfn "tmux_{{ .DeviceIDAlias }}.yml" "$DOTFILES/.config/tmux_local.yml" && stow -R -d "$DOTFILES" -t ~ .
+
+  - name: local-manifest
+    type: manifest
+    tags: config
+    enabled: test -f ~/.dotfiles/.config/sofmani_local.yml
+    opts:
+      source: ~/.dotfiles/.config
+      path: sofmani_local.yml
+      inherit: true
 
   - name: claude-settings
     type: shell
@@ -516,6 +528,23 @@ install:
   - name: dysk
     type: brew
 
+  - name: dbx
+    type: group
+    steps:
+      # The cask is flagged auto_updates: DBX ships its own signed updater, so
+      # brew installs it and then leaves the version alone.
+      - name: dbx
+        type: brew
+        platforms:
+          only: ['macos']
+        opts:
+          cask: true
+
+      - name: dbx-cli
+        type: brew
+        opts:
+          tap: t8y2/tap
+
   - name: lynis
     type: shell
     tags: security
@@ -608,6 +637,10 @@ install:
   - name: vscode-langservers-extracted
     bin_name: vscode-json-language-server
     type: npm
+
+  - name: '@dokploy/cli'
+    bin_name: dokploy
+    type: pnpm
 
   # ----------------------------------------------------------------------
   # 🤖 AI

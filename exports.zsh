@@ -85,6 +85,7 @@ export YAMLLINT_CONFIG_FILE="$CFG/.yamllint.yml"
 
 # Atuin
 export PATH="$HOME/.atuin/bin:$PATH"
+export ATUIN_FILTER_MODE_SHELL_UP_KEY_BINDING=directory
 if command -v atuin >/dev/null 2>&1; then
   eval "$(atuin init zsh)"
 fi
@@ -273,6 +274,8 @@ if [[ -n "$SSH_CONNECTION" ]]; then
   fi
   unset STABLE_SSH_AUTH_SOCK
 fi
+
+export GPG_TTY=$(tty)
 
 # Auto completion
 # [[ ! -f $BREW_HOME/opt/chruby/share/chruby/chruby.sh ]] || source $BREW_HOME/opt/chruby/share/chruby/chruby.sh

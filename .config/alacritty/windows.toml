@@ -100,6 +100,18 @@ key = "P"
 mods = "Control|Shift"
 chars = "\u0002s"
 
+# tx preset/project picker: Ctrl+Shift+T
+[[keyboard.bindings]]
+key = "T"
+mods = "Control|Shift"
+chars = "\u0002N"
+
+# Claude Code sessions picker: Ctrl+Shift+O
+[[keyboard.bindings]]
+key = "O"
+mods = "Control|Shift"
+chars = "\u0002a"
+
 # ==============================================================================
 # vim bindings
 # ==============================================================================
