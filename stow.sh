@@ -2,7 +2,7 @@
 # Stow this repo into $HOME: the shared tree first, then the overlay for the
 # current platform from platforms/<name>/.
 #
-#   platforms/macos/    macOS only (Ghostty, WezTerm, AutoRaise, Hammerspoon, ...)
+#   platforms/macos/    macOS only (Ghostty, WezTerm, Hammerspoon, ...)
 #   platforms/windows/  WSL and native Windows (Git Bash / MSYS)
 #   platforms/linux/    plain Linux
 #

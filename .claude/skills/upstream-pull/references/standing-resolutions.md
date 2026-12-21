@@ -90,7 +90,7 @@ The fork runs on macOS and Windows. macOS-only configs live in the `platforms/ma
 overlay (stowed by `stow.sh` on macOS only) instead of the shared tree:
 
 - `.config/ghostty/` (config and shaders), `.config/wezterm/wezterm.lua`
-- `.config/AutoRaise/config`, `.config/opencode/`
+- `.config/opencode/`
 - `.hammerspoon/init.lua`
 
 Git's rename detection usually carries an upstream edit to the old path over to the moved file.
@@ -104,6 +104,7 @@ same way.
 A modify/delete conflict on any of these resolves by staying deleted (`git rm`):
 
 - `.config/aerospace/aerospace.toml` — AeroSpace is not used on this fork, on any platform
+- `.config/AutoRaise/config` — AutoRaise is not used on this fork either
 - `.config/tmux_m1.yml`, `.config/tmux_planck.yml` — device configs for machines outside this
   fork's set; `.config/tmux_work.yml` is the one it carries
 
@@ -118,10 +119,10 @@ reorganised something these files depend on. Keep the local file and re-point it
 
 ## `.config/sofmani.yml`
 
-macOS-only steps (`ghostty`, `volumehud`, `terminal-notifier`, `autoraise`, the nerd fonts) are
+macOS-only steps (`ghostty`, `volumehud`, `terminal-notifier`, the nerd fonts) are
 kept, gated with `platforms: only: ['macos']` plus `enabled: test "$(uname -s)" = Darwin` on brew
 entries. Take upstream's changes to them and add the Darwin guard to any new macOS-only brew step.
-The `aerospace` group (with `borders`) stays out, and `hammerspoon` stays `enabled: false`.
+The `aerospace` group (with `borders`) and `autoraise` stay out, and `hammerspoon` stays `enabled: false`.
 
 Every stow call goes through `sh "$DOTFILES/stow.sh" -R` so the platform overlay is stowed too;
 an upstream step that calls `stow -R -d "$DOTFILES" -t ~ .` gets rewritten to that.

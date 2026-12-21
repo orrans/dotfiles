@@ -44,7 +44,7 @@ then the overlay for the detected platform (`macos`, `windows` for WSL/Git Bash,
 with `DOTFILES_PLATFORM`). `platforms/` itself is in `.stow-local-ignore`. Always stow through
 `stow.sh` — a bare `stow -t ~ .` skips the overlay.
 
-- `platforms/macos/` — Ghostty, WezTerm, AutoRaise, opencode and Hammerspoon configs.
+- `platforms/macos/` — Ghostty, WezTerm, opencode and Hammerspoon configs.
 - A directory an overlay adds must not also exist in the shared tree: stow folds it into one
   symlink per package and the two would collide. Move the whole directory into the overlay.
 - Shell code that differs per platform stays in the shared files behind the `is_mac` / `is_wsl` /

@@ -428,18 +428,8 @@ install:
       only: ['macos']
     enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
 
-  - name: autoraise
-    type: brew
-    platforms:
-      only: ['macos']
-    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
-    post_install: brew services start autoraise
-    post_update: brew services restart autoraise
-    opts:
-      tap: dimentium/autoraise
-
-  # AeroSpace (and its JankyBorders companion) is deliberately not installed on
-  # this fork. .hammerspoon/init.lua only drives AeroSpace, so Hammerspoon stays
+  # AeroSpace (and its JankyBorders companion) and AutoRaise are deliberately
+  # not installed on this fork. .hammerspoon/init.lua only drives AeroSpace, so Hammerspoon stays
   # off with it; flip enabled back on if AeroSpace ever returns.
   - name: hammerspoon
     type: brew
