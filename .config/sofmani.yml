@@ -16,6 +16,7 @@ defaults:
 machine_aliases:
   work: b0a592956c48b3b9
   desktop: 6ef390b6a0f0095b
+  mac: 15095f33ad051fcf
 
 install:
   # ----------------------------------------------------------------------
