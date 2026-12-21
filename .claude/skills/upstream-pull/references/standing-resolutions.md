@@ -11,9 +11,10 @@ default, not a licence to skip reading the conflict.
 | `origin` | `git@github.com:orrans/dotfiles.git` | this fork, where local work is pushed |
 | `upstream` | `git@github.com:chenasraf/dotfiles.git` | the fork parent, pulled from |
 
-The fork adapts a macOS dotfiles repo to WSL/Windows, so the two sides disagree along one axis
-above all others: upstream assumes macOS and Homebrew on `/opt/homebrew`, this side assumes
-WSL, Windows-side terminals, and Linuxbrew.
+The fork runs a macOS dotfiles repo on both macOS and WSL/Windows, so the two sides disagree
+along one axis above all others: upstream assumes macOS and Homebrew on `/opt/homebrew` only,
+this side also serves WSL, Windows-side terminals, and Linuxbrew. On macOS it keeps upstream's
+setup and keyboard bindings; platform-only configs sit in `platforms/<platform>/`.
 
 ## Merge, never rebase
 
@@ -83,14 +84,26 @@ Two mechanics bite:
 `\u0017` a tmux-navigator Ctrl+W. A payload reaching tmux works from any pane; one reaching the
 nvim leader works only inside nvim.
 
+## Paths this fork moves into `platforms/macos/`
+
+The fork runs on macOS and Windows. macOS-only configs live in the `platforms/macos/` stow
+overlay (stowed by `stow.sh` on macOS only) instead of the shared tree:
+
+- `.config/ghostty/` (config and shaders), `.config/wezterm/wezterm.lua`
+- `.config/AutoRaise/config`, `.config/opencode/`
+- `.hammerspoon/init.lua`
+
+Git's rename detection usually carries an upstream edit to the old path over to the moved file.
+When it does not, a modify/delete conflict shows up at the old path: apply upstream's version to
+`platforms/macos/<path>` (`git show upstream/master:<path> > platforms/macos/<path>`) and
+`git rm` the old path. A new upstream file under one of those directories goes to the overlay the
+same way.
+
 ## Paths this fork deletes
 
-Upstream carries these; local commits remove them as macOS-only. A modify/delete conflict on any
-of them resolves by staying deleted (`git rm`):
+A modify/delete conflict on any of these resolves by staying deleted (`git rm`):
 
-- `.config/ghostty/config`, `.config/wezterm/wezterm.lua` — terminals unused here
-- `.config/aerospace/aerospace.toml`, `.config/AutoRaise/config` — macOS window managers
-- `.config/opencode/opencode.json`, `.config/opencode/themes/transparent.json`
+- `.config/aerospace/aerospace.toml` — AeroSpace is not used on this fork, on any platform
 - `.config/tmux_m1.yml`, `.config/tmux_planck.yml` — device configs for machines outside this
   fork's set; `.config/tmux_work.yml` is the one it carries
 
@@ -105,11 +118,13 @@ reorganised something these files depend on. Keep the local file and re-point it
 
 ## `.config/sofmani.yml`
 
-The macOS-only block — `wezterm`, `alacritty`, `ghostty`, `volumehud` and the nerd-font entries —
-is removed locally. Upstream keeps editing inside it (gating casks per machine, adding taps), which
-lands as a content conflict against the deletion. Resolution: keep the deletion, `git checkout
---ours -- .config/sofmani.yml`, then read the upstream side for anything that is **not** macOS-only
-and port only that.
+macOS-only steps (`ghostty`, `volumehud`, `terminal-notifier`, `autoraise`, the nerd fonts) are
+kept, gated with `platforms: only: ['macos']` plus `enabled: test "$(uname -s)" = Darwin` on brew
+entries. Take upstream's changes to them and add the Darwin guard to any new macOS-only brew step.
+The `aerospace` group (with `borders`) stays out, and `hammerspoon` stays `enabled: false`.
+
+Every stow call goes through `sh "$DOTFILES/stow.sh" -R` so the platform overlay is stowed too;
+an upstream step that calls `stow -R -d "$DOTFILES" -t ~ .` gets rewritten to that.
 
 Machine aliases differ too: upstream gates steps on `m1` and `planck`, this fork on `work`. An
 upstream `machines:` filter naming an alias this fork does not define has no effect here and does

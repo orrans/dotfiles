@@ -137,12 +137,12 @@ hp() {
   fi
   home push
 }
-alias hl="home pull && stow --no-folding -R -d \$DOTFILES -t ~ ."
+alias hl="home pull && sh \$DOTFILES/stow.sh --no-folding -R"
 
-# stow
-alias stow-deploy="stow --no-folding -v -R -d \$DOTFILES -t ~ ."
-alias stow-adopt="stow --no-folding -v --adopt -d \$DOTFILES -t ~ ."
-alias stow-clean="stow -v -D -d \$DOTFILES -t ~ ."
+# stow (shared tree + the platforms/<platform> overlay)
+alias stow-deploy="sh \$DOTFILES/stow.sh --no-folding -v -R"
+alias stow-adopt="sh \$DOTFILES/stow.sh --no-folding -v --adopt"
+alias stow-clean="sh \$DOTFILES/stow.sh -v -D"
 alias swd="stow-deploy"
 alias swa="stow-adopt"
 alias swc="stow-clean"

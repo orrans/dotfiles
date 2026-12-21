@@ -33,8 +33,8 @@ install:
     check_installed: test -e ~/.config/tmux_local.yml && [ "$(readlink "$DOTFILES/.config/tmux_local.yml")" = "tmux_{{ .DeviceIDAlias }}.yml" ]
     check_has_update: '[ "$(readlink "$DOTFILES/.config/tmux_local.yml" 2>/dev/null)" != "tmux_{{ .DeviceIDAlias }}.yml" ]'
     opts:
-      command: ln -sfn "tmux_{{ .DeviceIDAlias }}.yml" "$DOTFILES/.config/tmux_local.yml" && stow -R -d "$DOTFILES" -t ~ .
-      update_command: ln -sfn "tmux_{{ .DeviceIDAlias }}.yml" "$DOTFILES/.config/tmux_local.yml" && stow -R -d "$DOTFILES" -t ~ .
+      command: ln -sfn "tmux_{{ .DeviceIDAlias }}.yml" "$DOTFILES/.config/tmux_local.yml" && sh "$DOTFILES/stow.sh" -R
+      update_command: ln -sfn "tmux_{{ .DeviceIDAlias }}.yml" "$DOTFILES/.config/tmux_local.yml" && sh "$DOTFILES/stow.sh" -R
 
   - name: local-manifest
     type: manifest
@@ -54,8 +54,8 @@ install:
     check_installed: test -f "$DOTFILES/.claude/settings.json" && ! test "$DOTFILES/.claude/settings.base.json" -nt "$DOTFILES/.claude/settings.json" && ! test "$DOTFILES/.claude/settings.local.json" -nt "$DOTFILES/.claude/settings.json"
     check_has_update: '! test -f "$DOTFILES/.claude/settings.json" || test "$DOTFILES/.claude/settings.base.json" -nt "$DOTFILES/.claude/settings.json" || test "$DOTFILES/.claude/settings.local.json" -nt "$DOTFILES/.claude/settings.json"'
     opts:
-      command: sh "$DOTFILES/.claude/settings-merge.sh" && stow -R -d "$DOTFILES" -t ~ .
-      update_command: sh "$DOTFILES/.claude/settings-merge.sh" && stow -R -d "$DOTFILES" -t ~ .
+      command: sh "$DOTFILES/.claude/settings-merge.sh" && sh "$DOTFILES/stow.sh" -R
+      update_command: sh "$DOTFILES/.claude/settings-merge.sh" && sh "$DOTFILES/stow.sh" -R
 
   - name: alacritty-config
     type: shell

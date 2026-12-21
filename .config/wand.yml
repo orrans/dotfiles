@@ -3,7 +3,7 @@ install:
   cmd: |
     set -euo pipefail
     DF="${DOTFILES:-$HOME/.dotfiles}"
-    stow -v --adopt -d "$DF" -t ~ .
+    sh "$DF/stow.sh" -v --adopt
     git -C "$DF" checkout .
 
 brew:

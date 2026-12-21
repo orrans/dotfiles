@@ -11,11 +11,11 @@ changes are validated by reloading the relevant tool (shell, tmux, nvim) and obs
 ## Install / update workflow
 
 ```bash
-# Initial install — symlinks everything from this repo into ~
-cd ~/.dotfiles && stow -t ~ .
+# Initial install — symlinks the shared tree and this platform's overlay into ~
+cd ~/.dotfiles && ./stow.sh
 
 # After pulling new changes / adding new files
-cd ~/.dotfiles && stow -R -t ~ .
+cd ~/.dotfiles && ./stow.sh -R
 
 # Provision tools (brew, github releases, language runtimes, etc.)
 sofmani
@@ -35,6 +35,23 @@ whether it should be symlinked (add nothing) or sourced (add a regex to `.stow-l
    and are pulled in by `.zshrc` via `$DOTFILES` (which is set to `~/.dotfiles` in `.zshrc`). Key
    examples: `exports.zsh`, `aliases.zsh`, `dirs.zsh`, `completions/`, `_plugins/loader.zsh`,
    `_plugins/motd/`.
+
+### Platform overlays
+
+The repo serves macOS and Windows (WSL plus native Git Bash). Configs for one platform only live
+in `platforms/<platform>/`, laid out like `$HOME`, and `stow.sh` stows the shared tree first and
+then the overlay for the detected platform (`macos`, `windows` for WSL/Git Bash, `linux`; override
+with `DOTFILES_PLATFORM`). `platforms/` itself is in `.stow-local-ignore`. Always stow through
+`stow.sh` — a bare `stow -t ~ .` skips the overlay.
+
+- `platforms/macos/` — Ghostty, WezTerm, AutoRaise, opencode and Hammerspoon configs.
+- A directory an overlay adds must not also exist in the shared tree: stow folds it into one
+  symlink per package and the two would collide. Move the whole directory into the overlay.
+- Shell code that differs per platform stays in the shared files behind the `is_mac` / `is_wsl` /
+  `is_windows` helpers in `.local/share/zsh/plugins/local/common/os_utils.zsh`; sofmani steps use
+  `platforms:` (plus `enabled: test "$(uname -s)" = Darwin` on brew casks).
+- AeroSpace is not used on this fork: its config is gone and sofmani installs neither AeroSpace
+  nor Hammerspoon (whose config only drives AeroSpace).
 
 `.zshrc` is the entry point and wires the second layer together — it sets
 `$DOTFILES`/`$CFG`/`$DOTBIN`, loads the plugin loader, then sources `exports.zsh` → `dirs.zsh` →

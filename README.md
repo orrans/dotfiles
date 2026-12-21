@@ -16,7 +16,7 @@ Some notable tools I use are:
 
 - Nvim (`.config/nvim`)
 - Tmux (`.config/tmux`, `utils/tx`)
-- WezTerm (`.config/wezterm/wezterm.lua`)
+- WezTerm (`platforms/macos/.config/wezterm/wezterm.lua`)
 
 ### Requirements
 
@@ -87,7 +87,7 @@ Some (but not all) of the plugins/modifications are listed here:
 ### Quick install (recommended)
 
 ```bash
-git clone git@github.com:chenasraf/dotfiles.git --depth 1 ~/.dotfiles
+git clone https://github.com/orrans/dotfiles.git ~/.dotfiles
 ~/.dotfiles/install.sh
 ```
 
@@ -117,25 +117,26 @@ Override with `WSL_DISTRO=Ubuntu WSL_USER=me ./install.sh`.
 2. Clone this repository into `~/.dotfiles`:
 
    ```bash
-   git clone git@github.com:chenasraf/dotfiles.git --depth 1 ~/.dotfiles
+   git clone https://github.com/orrans/dotfiles.git ~/.dotfiles
    ```
 
 3. Symlink configs into your home directory using stow:
 
    ```bash
    cd ~/.dotfiles
-   stow -t ~ .
+   ./stow.sh
    ```
 
    This creates symlinks for `.zshrc`, `.editorconfig`, `.config/*`,
    `.local/share/zsh/plugins/local/*`, etc. Files listed in `.stow-local-ignore` (scripts,
-   utilities, repo metadata) are excluded.
+   utilities, repo metadata) are excluded. `stow.sh` then stows the overlay for this platform from
+   `platforms/<platform>/` (`macos`, or `windows` for WSL and Git Bash).
 
    To restow after pulling changes:
 
    ```bash
    cd ~/.dotfiles
-   stow -R -t ~ .
+   ./stow.sh -R
    ```
 
 4. Install tools via [sofmani](https://github.com/chenasraf/sofmani):
@@ -150,7 +151,8 @@ Override with `WSL_DISTRO=Ubuntu WSL_USER=me ./install.sh`.
 
 ```
 ~/.dotfiles/
-├── .config/          # App configs (aerospace, alacritty, ghostty, lazygit, nvim, tmux, wezterm, ...)
+├── .config/          # App configs shared by every platform (alacritty, lazygit, nvim, tmux, ...)
+├── platforms/        # Per-platform overlays stowed by stow.sh (macos: ghostty, wezterm, ...)
 ├── .local/           # Zsh plugins (stowed to ~/.local/share/zsh/plugins/local/)
 ├── .editorconfig     # Global editorconfig (stowed to ~/.editorconfig)
 ├── .zshrc            # Shell config (stowed to ~/.zshrc)

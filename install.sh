@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$HOME/.dotfiles"
-DOTFILES_REPO="git@github.com:chenasraf/dotfiles.git"
+DOTFILES_REPO="https://github.com/orrans/dotfiles.git"
 SOFMANI_VERSION="latest"
 STOW_VERSION="2.4.1"
 LOG_FILE="${TMPDIR:-/tmp}/dotfiles-install-$(date +%Y%m%d-%H%M%S).log"
@@ -556,12 +556,13 @@ stow_dotfiles() {
   # whole directory into the repo (sofmani clones plugins into these).
   mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/share/zsh/plugins"
   cd "$DOTFILES_DIR"
-  if stow -R -t ~ . >>"$LOG_FILE" 2>&1; then
+  # stow.sh links the shared tree, then the platforms/<platform> overlay
+  if sh ./stow.sh -R >>"$LOG_FILE" 2>&1; then
     ok "Configs symlinked"
   else
     warn "Stow had conflicts — attempting adopt + restow..."
-    run stow --adopt -t ~ .
-    run stow -R -t ~ .
+    run sh ./stow.sh --adopt
+    run sh ./stow.sh -R
     ok "Configs symlinked (adopted existing files)"
   fi
 }
