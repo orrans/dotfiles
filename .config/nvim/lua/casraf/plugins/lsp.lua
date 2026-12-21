@@ -23,12 +23,29 @@ local on_attach = function(_, bufnr)
     vim.keymap.set('n', keys, func, { buffer = bufnr, desc = desc })
   end
 
-  -- nmap('<leader>rn', vim.lsp.buf.rename, '[R]e[n]ame')
-  -- nmap('<leader>ca', vim.lsp.buf.code_action, '[C]ode [A]ction')
-  -- nmap('<leader>ca', vim.lsp.buf.code_action, '[C]ode [A]ction')
-  vim.keymap.set({ 'n', 'v' }, 'ga', vim.lsp.buf.code_action, { desc = 'Code [A]ction', silent = true })
-  vim.keymap.set({ 'n', 'i', 'v' }, '<F4>', vim.lsp.buf.code_action, { desc = 'Code [A]ction', silent = true })
+  -- Nvim hands the server only the diagnostics whose span holds the cursor column, so a
+  -- quick fix shows up only with the cursor on the flagged token. Send the whole line's.
+  -- A line can repeat one diagnostic per occurrence (clangd's missing-includes does), and
+  -- each copy brings back the same fix, so only the first of each is sent.
+  local function code_action()
+    local lnum = vim.api.nvim_win_get_cursor(0)[1] - 1
+    local diagnostics = {}
+    local seen = {}
+    for _, d in ipairs(vim.diagnostic.get(0, { lnum = lnum })) do
+      local key = tostring(d.code) .. '\0' .. d.message
+      if d.user_data and d.user_data.lsp and not seen[key] then
+        seen[key] = true
+        table.insert(diagnostics, d.user_data.lsp)
+      end
+    end
+    vim.lsp.buf.code_action({ context = { diagnostics = diagnostics } })
+  end
+
+  vim.keymap.set({ 'n', 'v' }, 'ga', code_action, { desc = 'Code [A]ction', silent = true })
+  vim.keymap.set({ 'n', 'i', 'v' }, '<F4>', code_action, { desc = 'Code [A]ction', silent = true })
+  nmap('<leader>ca', code_action, '[C]ode [A]ction')
   vim.keymap.set({ "n", "v", "i" }, "<F2>", vim.lsp.buf.rename)
+  nmap('<leader>rn', vim.lsp.buf.rename, '[R]e[n]ame')
 
   local fzf = require('fzf-lua')
 
@@ -562,8 +579,16 @@ return {
       -- instead would miss every one of them on a machine's first launch, where the
       -- installs finish long after this runs.
       lsp.config('*', {
-        on_attach = on_attach,
         capabilities = capabilities,
+      })
+
+      -- Keymaps hang off LspAttach rather than '*'.on_attach: lspconfig's own configs for
+      -- ts_ls, eslint, rust_analyzer and others set an on_attach that replaces the base one.
+      vim.api.nvim_create_autocmd('LspAttach', {
+        group = vim.api.nvim_create_augroup('casraf_lsp_attach', {}),
+        callback = function(args)
+          on_attach(vim.lsp.get_client_by_id(args.data.client_id), args.buf)
+        end,
       })
 
       -- Configure servers with custom settings
@@ -665,8 +690,7 @@ return {
           auto_open = false    -- if true this will open the outline automatically when it is first populated
         },
         lsp = {
-          on_attach = function(client, bufnr)
-            on_attach(client, bufnr)
+          on_attach = function(_, bufnr)
             if vim.lsp.document_color then vim.lsp.document_color.enable(true, { bufnr = bufnr }) end
           end,
           -- capabilities = dart_capabilities, -- e.g. lsp_status capabilities

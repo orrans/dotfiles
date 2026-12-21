@@ -106,7 +106,7 @@ fi
 # valid for the rest of the process regardless of ordering.
 export PATH="$HOME/.local/share/fnm/aliases/default/bin:$PATH"
 if [[ -f $(which fnm) ]]; then
-  eval "`fnm env`"
+  eval "`fnm env --use-on-cd`"
   # Only set the default alias once. Running this on every startup races when
   # tmux restores multiple panes at once (each fnm fights over the same
   # aliases/default symlink -> "File exists (os error 17)").

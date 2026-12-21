@@ -271,7 +271,7 @@ if is_linux; then
 fi
 alias lssh="lazyssh"
 alias lvim="nvim -c':e#<1'"
-alias sm="sofmani"
+alias sm="sofmani-notify"
 alias gop="git open"
 alias exp="cospend -p home-2026"
 alias wexp="cospend -p work-2026"
@@ -306,3 +306,4 @@ alias ccr="cc --resume"
 alias ccc="cc --continue"
 alias ccw="cc --worktree"
 alias tmpv="vi \$(mktemp)"
+alias spider-ip='launchctl kickstart "gui/$(id -u)/dev.casraf.home-ip"'

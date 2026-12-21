@@ -71,6 +71,28 @@ install:
       command: sh "$DOTFILES/.config/alacritty/install-windows.sh"
       update_command: sh "$DOTFILES/.config/alacritty/install-windows.sh"
 
+  - name: claude-project-skills
+    type: shell
+    tags: config claude
+    # Link the repo-scoped skills in .claude/project-skills/manifest.yml into
+    # each listed repo's .claude/skills/.
+    check_installed: '"$DOTFILES/.claude/project-skills/link.sh" --check'
+    check_has_update: '! "$DOTFILES/.claude/project-skills/link.sh" --check'
+    opts:
+      command: '"$DOTFILES/.claude/project-skills/link.sh"'
+      update_command: '"$DOTFILES/.claude/project-skills/link.sh"'
+
+  - name: ntfy-remind
+    type: shell
+    tags: config ntfy
+    # Run `ntfy-remind tick` every minute so scheduled reminders fire: a
+    # launchd agent on macOS, a crontab line on Linux.
+    check_installed: '"$DOTFILES/.local/bin/ntfy-remind" install --check'
+    check_has_update: '! "$DOTFILES/.local/bin/ntfy-remind" install --check'
+    opts:
+      command: '"$DOTFILES/.local/bin/ntfy-remind" install'
+      update_command: '"$DOTFILES/.local/bin/ntfy-remind" install'
+
   - name: osx-defaults
     type: shell
     tags: system
@@ -394,8 +416,28 @@ install:
   - name: navi
     type: brew
 
+  - name: terminal-notifier
+    type: brew
+    platforms:
+      only: ['macos']
+    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
+
+  - name: autoraise
+    type: brew
+    platforms:
+      only: ['macos']
+    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
+    post_install: brew services start autoraise
+    post_update: brew services restart autoraise
+    opts:
+      tap: dimentium/autoraise
+
+  # AeroSpace (and its JankyBorders companion) is deliberately not installed on
+  # this fork. .hammerspoon/init.lua only drives AeroSpace, so Hammerspoon stays
+  # off with it; flip enabled back on if AeroSpace ever returns.
   - name: hammerspoon
     type: brew
+    enabled: false
     platforms:
       only: ['macos']
     opts:
@@ -576,6 +618,8 @@ install:
 
   # - category: 💻 Language Runtimes & Package Managers
   #   desc: Installers for language version managers like pyenv, fnm, etc.
+  - name: go
+    type: brew
 
   - name: fnm
     type: brew
@@ -588,7 +632,6 @@ install:
       '[ "$(fnm exec --using=lts-latest node --version 2>/dev/null)" != "$(fnm ls-remote --lts |
       tail -1 | cut -d" " -f1)" ]'
     confirm_install: true
-    confirm_update: true
     opts:
       command: fnm install --lts && fnm default lts-latest
       update_command: fnm install --lts && fnm default lts-latest
@@ -664,6 +707,30 @@ install:
   #   platforms:
   #     only: ['linux']
 
+  # Browser automation for Claude.
+  - name: agent-browser
+    type: group
+    platforms:
+      only: ['macos']
+    steps:
+      # The formula ships the CLI only; `install` fetches the Chrome for Testing
+      # build it drives.
+      - name: agent-browser
+        type: brew
+        post_install: agent-browser install
+        post_update: agent-browser install
+      # ~/.agent-browser also holds the browser build, profile and daemon
+      # sockets, so only the config file is linked: stowing the directory would
+      # land all of that inside the repo.
+      - name: agent-browser-config
+        type: shell
+        tags: config claude
+        check_installed: '[ "$(readlink ~/.agent-browser/config.json)" = "$DOTFILES/.agent-browser/config.json" ]'
+        check_has_update: '[ "$(readlink ~/.agent-browser/config.json 2>/dev/null)" != "$DOTFILES/.agent-browser/config.json" ]'
+        opts:
+          command: mkdir -p ~/.agent-browser && ln -sfn "$DOTFILES/.agent-browser/config.json" ~/.agent-browser/config.json
+          update_command: mkdir -p ~/.agent-browser && ln -sfn "$DOTFILES/.agent-browser/config.json" ~/.agent-browser/config.json
+
   - name: opencode
     type: brew
     enabled: false
@@ -726,7 +793,7 @@ install:
   - name: jedi-language-server
     type: pipx
 
-  - name: black
+  - name: ruff
     type: pipx
 
   - name: nextcloud-mcp-server
@@ -781,3 +848,76 @@ install:
     type: brew
     opts:
       tap: tmuxpack/tpack
+
+  # ----------------------------------------------------------------------
+  # 🧭 Desktop Productivity Tools
+  # ----------------------------------------------------------------------
+  # Custom tools and GitHub binaries not installed via a package manager.
+
+  # - category: 🧭 Desktop Productivity Tools
+  #   desc: Custom tools and GitHub binaries not installed via a package manager.
+
+  - name: wezterm
+    type: brew
+    enabled: false
+
+  - name: alacritty
+    type: brew
+    enabled: false
+
+  - name: ghostty
+    type: brew
+    platforms:
+      only: ['macos']
+    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
+    opts:
+      cask: true
+
+  - name: volumehud
+    type: brew
+    platforms:
+      only: ['macos']
+    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
+    opts:
+      tap: dannystewart/apps
+
+  # Patches two freezes in the app; see _patches/top-down-sprite-maker. An app
+  # update replaces the bundle and drops the patch, which fails the check, so the
+  # next run puts it back.
+  - name: top-down-sprite-maker
+    type: group
+    platforms: { only: ['macos'] }
+    enabled: test -d "/Applications/Top Down Sprite Maker.app"
+    steps:
+      - name: openjdk
+        type: brew
+      - name: top-down-sprite-maker-fixes
+        type: shell
+        tags: patch
+        check_installed: sh "$DOTFILES/_patches/top-down-sprite-maker/apply.sh" --check
+        check_has_update: '! sh "$DOTFILES/_patches/top-down-sprite-maker/apply.sh" --check'
+        opts:
+          command: sh "$DOTFILES/_patches/top-down-sprite-maker/apply.sh"
+          update_command: sh "$DOTFILES/_patches/top-down-sprite-maker/apply.sh"
+
+  # ----------------------------------------------------------------------
+  # 🆎 Fonts
+  # ----------------------------------------------------------------------
+
+  # - category: 🆎 Fonts
+
+  - name: font-meslo-lg-nerd-font
+    check_installed: fc-list | grep -q "Meslo"
+    type: brew
+    tags: font
+    platforms: { only: ['macos'] }
+    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
+    frequency: 26w
+
+  - name: font-fira-code-nerd-font
+    check_installed: fc-list | grep -q "Fira"
+    type: brew
+    tags: font
+    platforms: { only: ['macos'] }
+    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
+    frequency: 26w

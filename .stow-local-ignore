@@ -8,6 +8,7 @@
 \.claude/settings-merge\.sh
 \.config/alacritty/install-windows\.sh
 \.device_uid
+\.agent-browser
 \.github
 exports\.zsh
 aliases\.zsh
@@ -22,6 +23,7 @@ keybindings\.zsh
 autoload_completions\.zsh
 completions
 _plugins
+_patches
 brew
 node_modules
 pnpm-lock\.yaml
@@ -31,3 +33,4 @@ CLAUDE\.md
 \.shellcheckrc
 \.config/direnv/lib
 \.config/tmux/plugins
+\.claude/project-skills
