@@ -196,7 +196,7 @@ install:
     tags: git
     platforms:
       except: ['windows']
-    check_installed: (git config --global user.name && git config --global user.email && git config --global user.signingkey) > /dev/null 2>&1
+    check_installed: git config --global rerere.enabled > /dev/null 2>&1
     opts:
       command: |
         git config --global filter.lfs.clean "git-lfs clean -- %f"
@@ -212,7 +212,10 @@ install:
         git config --global rerere.enabled true
         git config --global gpg.format "ssh"
         git config --global gpg.ssh.allowedSignersFile "~/.ssh/allowed_signers"
-        git config --global commit.gpgsign true
+        # Signing needs a key, which is set per machine; without one every commit fails
+        if git config --global user.signingkey > /dev/null; then
+          git config --global commit.gpgsign true
+        fi
         git config --global maintenance.repo "$HOME/.dotfiles.git"
         git config --global fetch.writeCommitGraph true
         git config --global log.showSignature true
