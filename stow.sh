@@ -33,8 +33,27 @@ detect_platform() {
 
 platform="${DOTFILES_PLATFORM:-$(detect_platform)}"
 
+overlay=""
+[ -d "$DOTFILES/platforms/$platform" ] && overlay="$platform"
+
+unstowing=0
+simulate=""
+for arg in "$@"; do
+  case "$arg" in
+  -D | --delete) unstowing=1 ;;
+  -n | --no | --simulate) simulate="-n" ;;
+  esac
+done
+
+# The shared package is the repo root, so stow claims every link into the repo
+# as its own, the overlay's too, and fails reading platforms/ as a package.
+# Take the overlay's links down before touching the shared tree.
+if [ -n "$overlay" ]; then
+  stow $simulate -D -d "$DOTFILES/platforms" -t "$HOME" "$overlay"
+fi
+
 stow "$@" -d "$DOTFILES" -t "$HOME" .
 
-if [ -d "$DOTFILES/platforms/$platform" ]; then
-  stow "$@" -d "$DOTFILES/platforms" -t "$HOME" "$platform"
+if [ -n "$overlay" ] && [ "$unstowing" = 0 ]; then
+  stow "$@" -d "$DOTFILES/platforms" -t "$HOME" "$overlay"
 fi
