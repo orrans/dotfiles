@@ -597,6 +597,16 @@ install:
   # - category: 📦 PNPM Ecosystem
   #   desc: Global CLI tools and utilities installed via npm.
 
+  # The shell still uses pnpm (PNPM_HOME, pkgupdate); install.sh gets it from
+  # winget on Windows
+  - name: pnpm
+    type: shell
+    platforms:
+      except: ['windows']
+    opts:
+      command: npm i -g pnpm
+      update_command: pnpm self-update
+
   - name: typescript
     bin_name: tsc
     type: npm
@@ -626,7 +636,7 @@ install:
 
   - name: '@dokploy/cli'
     bin_name: dokploy
-    type: pnpm
+    type: npm
 
   # ----------------------------------------------------------------------
   # 🤖 AI
