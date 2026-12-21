@@ -464,6 +464,10 @@ ensure_sofmani() {
   case "$PLATFORM" in
   macos)
     run brew tap chenasraf/tap
+    # Homebrew 6+ refuses formulae from third-party taps until they are trusted
+    if brew trust --help >/dev/null 2>&1; then
+      run brew trust chenasraf/tap
+    fi
     run brew install sofmani
     ;;
   linux | wsl | windows)
