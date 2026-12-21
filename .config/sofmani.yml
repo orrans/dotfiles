@@ -806,6 +806,16 @@ install:
     opts:
       tap: tmuxpack/tpack
 
+  # `tpack init` in tmux.conf only binds the install key, so on a fresh machine the
+  # plugins never land and the theme renders without catppuccin's colours. tpack
+  # names each clone <repo>-<hash>, so plugins are counted rather than matched.
+  - name: tmux-plugins
+    type: shell
+    tags: config tmux
+    check_installed: '[ "$(ls ~/.config/tmux/plugins 2>/dev/null | wc -l)" -ge "$(grep -c "^set -g @plugin" "$DOTFILES/.config/tmux/tmux.conf")" ]'
+    opts:
+      command: tpack install
+
   # ----------------------------------------------------------------------
   # 🧭 Desktop Productivity Tools
   # ----------------------------------------------------------------------
