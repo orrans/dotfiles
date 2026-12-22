@@ -652,17 +652,11 @@ install:
 
   - name: claude-code
     bin_name: claude
-    type: brew
-    enabled: test "$(uname -s)" = Darwin # defaults.type.brew.platforms overrides per-installer platforms
-    post_install: "[[ $(uname -s) != 'Darwin' ]] || xattr -rd com.apple.quarantine $(which claude)"
-    post_update: "[[ $(uname -s) != 'Darwin' ]] || xattr -rd com.apple.quarantine $(which claude)"
+    type: shell
+    check_installed: test -x "$HOME/.local/bin/claude"
+    check_has_update: 'false' # the native build updates itself
     opts:
-      cask: true
-  # - name: "@anthropic-ai/claude-code"
-  #   bin_name: claude
-  #   type: npm
-  #   platforms:
-  #     only: ['linux']
+      command: curl -fsSL https://claude.ai/install.sh | bash
 
   # Browser automation for Claude.
   - name: agent-browser
