@@ -68,7 +68,13 @@ set -ga "@status_local" "#[fg=#{@thm_surface_0},bg=default]#[noreverse]"
 
 # NOTE Pane Borders
 setw -g pane-border-status bottom
-setw -g pane-border-format ""
+# A pane nothing has titled carries the hostname; only show titles an app set (e.g. Claude Code's session name)
+setw -g pane-border-format "#{?#{!=:#{pane_title},#{host}},#{?pane_active,#[fg=#{@thm_crust} bg=#{@thm_sky} bold],#[fg=#{@thm_overlay_1}]} #{pane_title} ,}"
+# @claude_status and @claude_tasks are set per pane by Claude Code hooks (.local/bin/claude-tmux-status).
+# The active pane's border row is filled with sky, which washes out the state colours, so there
+# the text goes dark and the icon alone tells the states apart.
+setw -ga pane-border-format "#{?#{@claude_status},#[fg=#{?pane_active,#{@thm_crust},#{?#{==:#{@claude_status},working},#{@thm_yellow},#{?#{==:#{@claude_status},waiting},#{@thm_peach},#{@thm_green}}}} bold] #{?#{==:#{@claude_status},working},⏳ working,#{?#{==:#{@claude_status},waiting},✋ waiting for you,✓ idle}} ,}"
+setw -ga pane-border-format "#{?#{@claude_tasks},#[fg=#{?pane_active,#{@thm_crust},#{@thm_fg}} nobold]│ task #{@claude_tasks} ,}"
 setw -g pane-active-border-style "bg=#{@thm_sky},fg=#{@thm_sky}"
 setw -g pane-border-style "fg=#{@thm_surface_0}"
 setw -g pane-border-lines single

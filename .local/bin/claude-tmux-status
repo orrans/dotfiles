@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Mirror a Claude Code session's state into options on its tmux pane, which the
+# pane border renders next to the session name (see .config/tmux/theme.tmux):
+#
+#   @claude_status  working | waiting | idle
+#   @claude_tasks   "██░░░░░░░░ 20%" (unset when the session has no tasks)
+#
+# Called from every hook in settings.base.json that changes either one, with the
+# hook JSON on stdin. Outside tmux it does nothing.
+#
+# Claude's own terminal title cannot carry this: it keeps its idle glyph while
+# tools run, and it never says whether a prompt is waiting on you.
+set -uo pipefail
+
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin
+export PATH
+
+[[ -n ${TMUX_PANE:-} ]] || exit 0
+command -v jq >/dev/null && command -v tmux >/dev/null || exit 0
+
+input=$(cat)
+field() { jq -r "$1 // empty" <<<"$input"; }
+
+event=$(field .hook_event_name)
+tool=$(field .tool_name)
+session=$(field .session_id)
+
+setp() { tmux set -p -t "$TMUX_PANE" "$@" 2>/dev/null; }
+
+# Tasks made with TaskCreate live one JSON file per task under a directory named
+# after the task list, which is the session unless CLAUDE_CODE_TASK_LIST_ID
+# points several sessions at one list.
+task_counts_from_dir() {
+  local dir="$HOME/.claude/tasks/${CLAUDE_CODE_TASK_LIST_ID:-$session}"
+  compgen -G "$dir/*.json" >/dev/null || { echo "0 0"; return; }
+  jq -rs '[.[] | select(.status != "deleted")]
+          | "\(map(select(.status == "completed")) | length) \(length)"' "$dir"/*.json
+}
+
+# TodoWrite sends the whole list on every call, so its input is the full state.
+task_counts_from_todos() {
+  jq -r '.tool_input.todos // [] |
+         "\(map(select(.status == "completed")) | length) \(length)"' <<<"$input"
+}
+
+render_tasks() {
+  local done=$1 total=$2 width=10
+  if ((total == 0)); then
+    tmux set -p -u -t "$TMUX_PANE" @claude_tasks 2>/dev/null
+    return
+  fi
+  local filled=$((done * width / total)) bar="" i
+  for ((i = 0; i < width; i++)); do
+    ((i < filled)) && bar+="█" || bar+="░"
+  done
+  setp @claude_tasks "$bar $((done * 100 / total))%"
+}
+
+state=""
+case $event in
+  SessionStart)
+    state=idle
+    render_tasks $(task_counts_from_dir)
+    ;;
+  SessionEnd)
+    tmux set -p -u -t "$TMUX_PANE" @claude_status 2>/dev/null
+    tmux set -p -u -t "$TMUX_PANE" @claude_tasks 2>/dev/null
+    exit 0
+    ;;
+  UserPromptSubmit) state=working ;;
+  PreToolUse)
+    # A question dialog blocks on you just like a permission prompt does.
+    [[ $tool == AskUserQuestion ]] && state=waiting || state=working
+    ;;
+  PostToolUse)
+    state=working
+    case $tool in
+      TodoWrite) render_tasks $(task_counts_from_todos) ;;
+      TaskCreate | TaskUpdate) render_tasks $(task_counts_from_dir) ;;
+    esac
+    ;;
+  PermissionRequest) state=waiting ;;
+  Notification)
+    case $(field .notification_type) in
+      permission_prompt | elicitation_dialog) state=waiting ;;
+      idle_prompt) state=idle ;;
+    esac
+    ;;
+  Stop) state=idle ;;
+esac
+
+[[ -n $state ]] && setp @claude_status "$state"
+exit 0
