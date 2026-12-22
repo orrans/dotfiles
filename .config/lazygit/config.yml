@@ -69,7 +69,8 @@ git:
   mainBranches:
     - master
     - main
-  skipHookPrefix: WIP
+  skipHookPrefixes:
+    - WIP
   autoFetch: true
   autoRefresh: true
   fetchAll: true
@@ -269,12 +270,7 @@ customCommands:
           - name: "Open File"
             value: "file"
     command: >-
-      lazygit-open
-      {{.Form.action | quote}}
-      {{if .SelectedFile}}{{.SelectedFile.Name | quote}}{{end}}
-      {{if .SelectedRemoteBranch}}{{.SelectedRemoteBranch.Name | quote}}{{end}}
-      {{if .SelectedLocalBranch}}{{.SelectedLocalBranch.Name | quote}}{{end}}
-      {{if .SelectedCommit}}{{.SelectedCommit.Sha | quote}}{{end}}
+      lazygit-open {{.Form.action | quote}} {{if .SelectedFile}}{{.SelectedFile.Name | quote}}{{end}} {{if .SelectedRemoteBranch}}{{.SelectedRemoteBranch.Name | quote}}{{end}} {{if .SelectedLocalBranch}}{{.SelectedLocalBranch.Name | quote}}{{end}} {{if .SelectedCommit}}{{.SelectedCommit.Sha | quote}}{{end}}
     loadingText: "Opening..."
 services: {}
 notARepository: prompt
