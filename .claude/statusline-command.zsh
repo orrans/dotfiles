@@ -69,9 +69,12 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
           else "working" end' 2>/dev/null \
     | tail -n 1)
   # Claude Code dims text that has no color of its own, so each state is a bold badge:
-  # black on orange for waiting, white on blue for working. The black is 232, because
-  # the Catppuccin terminal theme redefines 16 as peach.
+  # black on orange for waiting, white on blue for working, black on green for idle. The
+  # black is 232, because the Catppuccin terminal theme redefines 16 as peach.
+  # A stopped session whose task is at 100% needs nothing from the user.
+  [ "$state" = waiting ] && [ "${percent:-0}" -eq 100 ] && state=idle
   case "$state" in
+    idle) progress+=$'\033[1;38;5;232;48;5;76m ✓ IDLE \033[0m │ ' ;;
     waiting) progress+=$'\033[1;38;5;232;48;5;214m ✋ WAITING FOR YOU \033[0m │ ' ;;
     working) progress+=$'\033[1;38;5;231;48;5;26m ⏳ WORKING \033[0m │ ' ;;
   esac
