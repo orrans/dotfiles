@@ -42,7 +42,7 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
   report=$(tail -n 2000 "$transcript" \
     | jq -rR 'fromjson? | select(.type == "assistant") | .message.content[]?
               | select(.type == "text") | .text' 2>/dev/null \
-    | grep -E '^[[:space:]*]*[0-9]{1,3}% done' | tail -n 1)
+    | grep -E '^[[:space:]*`]*[0-9]{1,3}% done' | tail -n 1)
   if [ -n "$report" ]; then
     percent=$(printf '%s' "$report" | grep -oE '[0-9]+' | head -n 1)
     percent=$((10#$percent))
@@ -68,9 +68,12 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
           elif ($last.text // "" | test("^\\[Request interrupted|^\\s*<local-command-stdout>")) then "waiting"
           else "working" end' 2>/dev/null \
     | tail -n 1)
+  # Claude Code dims text that has no color of its own, so each state is a bold badge:
+  # black on orange for waiting, white on blue for working. The black is 232, because
+  # the Catppuccin terminal theme redefines 16 as peach.
   case "$state" in
-    waiting) progress+="✋ waiting for you │ " ;;
-    working) progress+="⏳ working │ " ;;
+    waiting) progress+=$'\033[1;38;5;232;48;5;214m ✋ WAITING FOR YOU \033[0m │ ' ;;
+    working) progress+=$'\033[1;38;5;231;48;5;26m ⏳ WORKING \033[0m │ ' ;;
   esac
 fi
 printf '%s' "$progress"
