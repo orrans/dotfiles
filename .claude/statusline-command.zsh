@@ -1,9 +1,15 @@
 #!/usr/bin/env zsh
-# Claude Code status line — mirrors p10k lean prompt: dir + vcs + model
+# Claude Code status line: session name | task progress | ETA | state | model + dir + vcs
+#
+#   CRS │ task ████░░░░░░ 40% │ ETA 16:30 │ ⏳ working │ Opus ~/dev master
+#
+# The last part mirrors the p10k lean prompt. The progress part reads the
+# "NN% done · ETA HH:MM" lines that rules/progress-reporting.md has Claude write.
 input=$(cat)
 
-cwd=$(echo "$input" | jq -r '.workspace.current_dir')
-model=$(echo "$input" | jq -r '.model.display_name')
+cwd=$(printf '%s' "$input" | jq -r '.workspace.current_dir // empty')
+model=$(printf '%s' "$input" | jq -r '.model.display_name // empty')
+transcript=$(printf '%s' "$input" | jq -r '.transcript_path // empty')
 
 # Load hash -d named-directory mappings (dirs.zsh + _local.zsh)
 export DOTFILES="${DOTFILES:-$HOME/.dotfiles}"
@@ -15,7 +21,7 @@ display_cwd="${(D)cwd}"
 
 # Git info
 git_info=""
-if git -C "$cwd" rev-parse --git-dir &>/dev/null; then
+if [ -n "$cwd" ] && git -C "$cwd" rev-parse --git-dir &>/dev/null; then
   branch=$(git -C "$cwd" --no-optional-locks rev-parse --abbrev-ref HEAD 2>/dev/null)
   git_status=$(git -C "$cwd" --no-optional-locks status --porcelain 2>/dev/null)
   if [ -n "$git_status" ]; then
@@ -26,6 +32,48 @@ if git -C "$cwd" rev-parse --git-dir &>/dev/null; then
     git_info=" $(printf '\033[38;5;76m')${branch}$(printf '\033[0m')"
   fi
 fi
+
+progress=""
+if [ -n "$transcript" ] && [ -f "$transcript" ]; then
+  # The name given with /rename, in magenta
+  name=$(grep '^{"type":"custom-title"' "$transcript" | tail -n 1 | jq -r '.customTitle // empty' 2>/dev/null)
+  [ -n "$name" ] && progress="$(printf '\033[38;5;170m')${name}$(printf '\033[0m') │ "
+
+  report=$(tail -n 2000 "$transcript" \
+    | jq -rR 'fromjson? | select(.type == "assistant") | .message.content[]?
+              | select(.type == "text") | .text' 2>/dev/null \
+    | grep -E '^[[:space:]*]*[0-9]{1,3}% done' | tail -n 1)
+  if [ -n "$report" ]; then
+    percent=$(printf '%s' "$report" | grep -oE '[0-9]+' | head -n 1)
+    percent=$((10#$percent))
+    ((percent > 100)) && percent=100
+    bar=""
+    for ((i = 0; i < 10; i++)); do
+      ((i < percent / 10)) && bar+="█" || bar+="░"
+    done
+    progress+="task $bar $percent% │ "
+    eta=$(printf '%s' "$report" | grep -oE 'ETA ~?[0-9]{1,2}:[0-9]{2}' | head -n 1)
+    [ -n "$eta" ] && ((percent < 100)) && progress+="$eta │ "
+  fi
+
+  # Text that ends in stop_reason "tool_use" is a note between two steps, not the
+  # end of the turn. An interrupt and a local command such as /rename are written
+  # as user entries, yet neither starts any work.
+  state=$(tail -n 200 "$transcript" \
+    | jq -rR 'fromjson? | select(.type == "user" or .type == "assistant")
+        | (.message.content | if type == "array" then (last // {}) else {type: "text", text: .} end) as $last
+        | if .type == "assistant" then
+            if ($last.type == "text" and .message.stop_reason != "tool_use")
+               or $last.name == "AskUserQuestion" then "waiting" else "working" end
+          elif ($last.text // "" | test("^\\[Request interrupted|^\\s*<local-command-stdout>")) then "waiting"
+          else "working" end' 2>/dev/null \
+    | tail -n 1)
+  case "$state" in
+    waiting) progress+="✋ waiting for you │ " ;;
+    working) progress+="⏳ working │ " ;;
+  esac
+fi
+printf '%s' "$progress"
 
 # Model in blue, cwd in cyan, git branch in green/yellow
 printf "$(printf '\033[38;5;39m')%s$(printf '\033[0m') $(printf '\033[38;5;45m')%s$(printf '\033[0m')%s" \
