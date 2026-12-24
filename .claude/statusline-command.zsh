@@ -58,18 +58,22 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
 
   # Text that ends in stop_reason "tool_use" is a note between two steps, not the
   # end of the turn. An interrupt and a local command such as /rename are written
-  # as user entries, yet neither starts any work.
+  # as user entries, yet neither starts any work. The turn_duration entry closes a turn
+  # and counts the background agents that will resume the session when they finish.
   state=$(tail -n 200 "$transcript" \
-    | jq -rR 'fromjson? | select(.type == "user" or .type == "assistant")
+    | jq -rR 'fromjson?
+        | if .subtype == "turn_duration" then
+            (.pendingBackgroundAgentCount // 0 | select(. > 0) | "agents \(.)")
+          else select(.type == "user" or .type == "assistant")
         | (.message.content | if type == "array" then (last // {}) else {type: "text", text: .} end) as $last
         | if .type == "assistant" then
             if ($last.type == "text" and .message.stop_reason != "tool_use")
                or $last.name == "AskUserQuestion" then "waiting" else "working" end
           elif ($last.text // "" | test("^\\[Request interrupted|^\\s*<local-command-stdout>")) then "waiting"
-          else "working" end' 2>/dev/null \
+          else "working" end end' 2>/dev/null \
     | tail -n 1)
   # Claude Code dims text that has no color of its own, so each state is a bold badge:
-  # black on orange for waiting, white on blue for working, black on green for idle. The
+  # black on orange for waiting, white on blue for working or running agents, black on green for idle. The
   # black is 232, because the Catppuccin terminal theme redefines 16 as peach.
   # A stopped session whose task is at 100% needs nothing from the user.
   [ "$state" = waiting ] && [ "${percent:-0}" -eq 100 ] && state=idle
@@ -77,6 +81,7 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
     idle) progress+=$'\033[1;38;5;232;48;5;76m ✓ IDLE \033[0m │ ' ;;
     waiting) progress+=$'\033[1;38;5;232;48;5;214m ✋ WAITING FOR YOU \033[0m │ ' ;;
     working) progress+=$'\033[1;38;5;231;48;5;26m ⏳ WORKING \033[0m │ ' ;;
+    agents*) progress+=$'\033[1;38;5;231;48;5;26m ⏳ AGENTS RUNNING: '"${state#agents }"$' \033[0m │ ' ;;
   esac
 fi
 printf '%s' "$progress"
