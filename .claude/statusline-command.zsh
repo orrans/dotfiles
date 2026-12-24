@@ -63,7 +63,7 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
   state=$(tail -n 200 "$transcript" \
     | jq -rR 'fromjson?
         | if .subtype == "turn_duration" then
-            (.pendingBackgroundAgentCount // 0 | select(. > 0) | "agents \(.)")
+            (.pendingBackgroundAgentCount // 0 | if . > 0 then "agents \(.)" else "ended" end)
           else select(.type == "user" or .type == "assistant")
         | (.message.content | if type == "array" then (last // {}) else {type: "text", text: .} end) as $last
         | if .type == "assistant" then
@@ -72,9 +72,25 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
           elif ($last.text // "" | test("^\\[Request interrupted|^\\s*<local-command-stdout>")) then "waiting"
           else "working" end end' 2>/dev/null \
     | tail -n 1)
+  # turn_duration has no count for background shells, so match each launch to its finish
+  # notification or TaskStop result. A dev server never finishes, so at 100% shells are
+  # ignored and the session counts as idle.
+  if [ "$state" = ended ]; then
+    state=waiting
+    if [ "${percent:-0}" -lt 100 ]; then
+      shells=$(grep -E '"backgroundTaskId":"|<task-notification>|"task_type":"local_bash"' "$transcript" \
+        | jq -nR '[inputs | fromjson?
+              | (.toolUseResult | objects | {started: .backgroundTaskId}, {ended: .task_id}),
+                (select(.type == "queue-operation") | .content | strings | select(contains("<status>"))
+                  | {ended: scan("<task-id>([^<]+)</task-id>")[0]})]
+            | map(.started // empty) - map(.ended // empty) | length' 2>/dev/null)
+      ((${shells:-0} > 0)) && state="shells $shells"
+    fi
+  fi
   # Claude Code dims text that has no color of its own, so each state is a bold badge:
-  # black on orange for waiting, white on blue for working or running agents, black on green for idle. The
-  # black is 232, because the Catppuccin terminal theme redefines 16 as peach.
+  # black on orange for waiting, white on blue for working or for running agents and
+  # shells, black on green for idle. The black is 232, because the Catppuccin terminal
+  # theme redefines 16 as peach.
   # A stopped session whose task is at 100% needs nothing from the user.
   [ "$state" = waiting ] && [ "${percent:-0}" -eq 100 ] && state=idle
   case "$state" in
@@ -82,6 +98,7 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
     waiting) progress+=$'\033[1;38;5;232;48;5;214m ✋ WAITING FOR YOU \033[0m │ ' ;;
     working) progress+=$'\033[1;38;5;231;48;5;26m ⏳ WORKING \033[0m │ ' ;;
     agents*) progress+=$'\033[1;38;5;231;48;5;26m ⏳ AGENTS RUNNING: '"${state#agents }"$' \033[0m │ ' ;;
+    shells*) progress+=$'\033[1;38;5;231;48;5;26m ⏳ SHELLS RUNNING: '"${state#shells }"$' \033[0m │ ' ;;
   esac
 fi
 printf '%s' "$progress"
