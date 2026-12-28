@@ -34,6 +34,7 @@ if [ -n "$cwd" ] && git -C "$cwd" rev-parse --git-dir &>/dev/null; then
 fi
 
 progress=""
+label=""
 if [ -n "$transcript" ] && [ -f "$transcript" ]; then
   # The name given with /rename, in magenta
   name=$(grep '^{"type":"custom-title"' "$transcript" | tail -n 1 | jq -r '.customTitle // empty' 2>/dev/null)
@@ -87,6 +88,9 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
       ((${shells:-0} > 0)) && state="shells $shells"
     fi
   fi
+  # The transcript does not record an open permission prompt; claude-tmux-status flags it.
+  [ "$state" = working ] && [ -n "$TMUX_PANE" ] \
+    && [ -n "$(tmux show -pqv -t "$TMUX_PANE" @claude_prompt 2>/dev/null)" ] && state=waiting
   # Claude Code dims text that has no color of its own, so each state is a bold badge:
   # black on orange for waiting, white on blue for working or for running agents and
   # shells, black on green for idle. The black is 232, because the Catppuccin terminal
@@ -94,12 +98,21 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
   # A stopped session whose task is at 100% needs nothing from the user.
   [ "$state" = waiting ] && [ "${percent:-0}" -eq 100 ] && state=idle
   case "$state" in
-    idle) progress+=$'\033[1;38;5;232;48;5;76m ✓ IDLE \033[0m │ ' ;;
-    waiting) progress+=$'\033[1;38;5;232;48;5;214m ✋ WAITING FOR YOU \033[0m │ ' ;;
-    working) progress+=$'\033[1;38;5;231;48;5;26m ⏳ WORKING \033[0m │ ' ;;
-    agents*) progress+=$'\033[1;38;5;231;48;5;26m ⏳ AGENTS RUNNING: '"${state#agents }"$' \033[0m │ ' ;;
-    shells*) progress+=$'\033[1;38;5;231;48;5;26m ⏳ SHELLS RUNNING: '"${state#shells }"$' \033[0m │ ' ;;
+    idle) label="✓ idle" color="38;5;232;48;5;76" ;;
+    waiting) label="✋ waiting for you" color="38;5;232;48;5;214" ;;
+    working) label="⏳ working" color="38;5;231;48;5;26" ;;
+    agents*) label="⏳ agents running: ${state#agents }" color="38;5;231;48;5;26" ;;
+    shells*) label="⏳ shells running: ${state#shells }" color="38;5;231;48;5;26" ;;
   esac
+  [ -n "$label" ] && progress+=$'\033[1;'"${color}m ${(U)label} "$'\033[0m │ '
+fi
+# The tmux pane border shows this same label (see .config/tmux/theme.tmux).
+if [ -n "$TMUX_PANE" ]; then
+  if [ -n "$label" ]; then
+    tmux set -p -t "$TMUX_PANE" @claude_status "$label" &>/dev/null
+  else
+    tmux set -p -u -t "$TMUX_PANE" @claude_status &>/dev/null
+  fi
 fi
 printf '%s' "$progress"
 
