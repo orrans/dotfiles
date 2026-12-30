@@ -87,15 +87,22 @@ setw -g pane-border-lines single
 # close: 
 
 # NOTE Window Status
+# A tab gets a hand while any of its panes holds a Claude session that waits for the user; #{P:}
+# walks the panes of the window being drawn. A background tab also turns yellow, the one of the
+# waiting badge in .claude/statusline-command.zsh; the current tab keeps its color, since the user
+# is already there. The hand is a font glyph, which takes the color of the tab's text; the ✋ emoji
+# keeps its own yellow.
+set -g "@claude_waiting" "#{P:#{?#{m:✋*,#{@claude_status}},1,}}"
+set -g "@tab_icon" "#{?#{E:@claude_waiting}, 󰹆 ,}"
 # set -g window-status-format " #I#{?#{!=:#{window_name},Window},: #W,} "
-set -g window-status-format "#[reverse]#I#{?#{!=:#{window_name},Window}, #[noreverse] #W,}#[fg=#{@thm_surface_0},bg=#{@thm_bg}]"
-set -g window-status-style "bg=#{@thm_surface_0},fg=#{@thm_teal}"
+set -g window-status-format "#[reverse]#I#{?#{!=:#{window_name},Window}, #[noreverse] #W,}#{E:@tab_icon}#[fg=#{@thm_surface_0},bg=#{@thm_bg}]"
+set -g window-status-style "bg=#{@thm_surface_0},fg=#{?#{E:@claude_waiting},colour214,#{@thm_teal}}"
 # set -g window-status-last-style "bg=#{@thm_surface_0},fg=#{@thm_peach}"
 set -g window-status-activity-style "bg=#{@thm_surface_0},fg=#{@thm_red}"
 set -g window-status-bell-style "bg=#{@thm_surface_0},fg=#{@thm_red},bold"
 # set -gF window-status-separator "#[bg=#{@thm_surface_0},fg=#{@thm_overlay_0}]│"
 
-set -g window-status-current-format "#[reverse]#[noreverse]#I#{?#{!=:#{window_name},Window},  #W,}#[bg=#{@thm_surface_0},fg=#{@thm_teal}]"
+set -g window-status-current-format "#[reverse]#[noreverse]#I#{?#{!=:#{window_name},Window},  #W,}#{E:@tab_icon}#[bg=#{@thm_surface_0},fg=#{@thm_teal}]"
 set -g window-status-current-style "bg=#{@thm_teal},fg=#{@thm_surface_0},bold"
 
 # An ssh pane reports the remote's numbers instead of this machine's, so the
