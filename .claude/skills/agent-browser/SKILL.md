@@ -20,11 +20,11 @@ agent-browser skills                   # specialised guides: dogfood (explorator
 
 ## Conventions here
 
-- **Headed, persistent profile.** `~/.agent-browser/config.json` (a link to
-  `$DOTFILES/.agent-browser/config.json`) opens a visible window on the profile at
-  `~/.agent-browser/profile`, so the user can watch and sign-ins carry across sessions. They
-  are the agent's own accounts. When a page needs a sign-in the profile lacks, ask the user to
-  log in in the open window. Use the user's real Chrome profile (`--profile Default`,
+- **Headless by default, persistent profile.** `~/.agent-browser/config.json` (a link to
+  `$DOTFILES/.agent-browser/config.json`) runs Chrome without a window, on the profile at
+  `~/.agent-browser/profile`, so sign-ins carry across sessions. They are the agent's own
+  accounts. Open a visible window (`--headed`) only when the user asks to watch. When a page needs a sign-in the profile lacks and no saved `auth` profile
+  exists, open it `--headed` and ask the user to log in in that window. Use the user's real Chrome profile (`--profile Default`,
   `--auto-connect`) only when they ask for it.
 - **One browser per profile.** Chrome locks the profile, so a second session on it fails
   with `Chrome exited early … without writing DevToolsActivePort`. Running alongside another

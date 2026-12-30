@@ -1,4 +1,4 @@
 {
-  "headed": true,
+  "headed": false,
   "profile": "~/.agent-browser/profile"
 }
