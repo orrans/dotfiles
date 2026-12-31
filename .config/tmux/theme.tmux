@@ -69,7 +69,7 @@ set -ga "@status_local" "#[fg=#{@thm_surface_0},bg=default]#[noreverse]"
 # NOTE Pane Borders
 setw -g pane-border-status bottom
 # A pane nothing has titled carries the hostname; only show titles an app set (e.g. Claude Code's session name)
-setw -g pane-border-format "#{?#{!=:#{pane_title},#{host}},#{?pane_active,#[fg=#{@thm_crust} bg=#{@thm_sky} bold],#[fg=#{@thm_overlay_1}]} #{pane_title} ,}"
+setw -g pane-border-format "#{?#{!=:#{pane_title},#{host}},#{?pane_active,#[fg=#{@thm_crust} bg=#{@thm_sky} bold],#[fg=#{@thm_fg}]} #{pane_title} ,}"
 # @claude_status is the status line's own label, set by .claude/statusline-command.zsh.
 # @claude_tasks is set by Claude Code hooks (.local/bin/claude-tmux-status).
 # The active pane's border row is filled with sky, which washes out the state colours, so there
