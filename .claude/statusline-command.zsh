@@ -57,82 +57,105 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
     [ -n "$eta" ] && ((percent < 100)) && progress+="$eta │ "
   fi
 
-  # Text that ends in stop_reason "tool_use" is a note between two steps, not the
-  # end of the turn. An interrupt and a local command such as /rename are written
-  # as user entries, yet neither starts any work. The turn_duration entry closes a turn
-  # and counts the background agents that will resume the session when they finish.
-  state=$(tail -n 200 "$transcript" \
-    | jq -rR 'fromjson?
-        | if .subtype == "turn_duration" then
-            (.pendingBackgroundAgentCount // 0 | if . > 0 then "agents \(.)" else "ended" end)
-          else select(.type == "user" or .type == "assistant")
-        | (.message.content | if type == "array" then (last // {}) else {type: "text", text: .} end) as $last
-        | if .type == "assistant" then
-            if $last.name == "AskUserQuestion" then "waiting"
-            elif $last.type == "text" and .message.stop_reason != "tool_use" then "stopped"
-            else "working" end
-          elif ($last.text // "" | test("^\\[Request interrupted")) then "waiting"
-          elif ($last.text // "" | test("^\\s*<local-command-stdout>")) then "stopped"
-          else "working" end end' 2>/dev/null \
-    | tail -n 1)
-  # turn_duration has no count for background shells, so match each launch to its finish
-  # notification or TaskStop result. A dev server never finishes, so at 100% shells are
-  # ignored and the session counts as idle.
-  if [ "$state" = ended ]; then
-    state=stopped
-    if [ "${percent:-0}" -lt 100 ]; then
-      shells=$(grep -E '"backgroundTaskId":"|<task-notification>|"task_type":"local_bash"' "$transcript" \
-        | jq -nR '[inputs | fromjson?
-              | (.toolUseResult | objects | {started: .backgroundTaskId}, {ended: .task_id}),
-                (select(.type == "queue-operation") | .content | strings | select(contains("<status>"))
-                  | {ended: scan("<task-id>([^<]+)</task-id>")[0]})]
-            | map(.started // empty) - map(.ended // empty) | length' 2>/dev/null)
-      ((${shells:-0} > 0)) && state="shells $shells"
-    fi
-  fi
+  # The session is in one of three states: "waiting" when it needs an answer from the user,
+  # "working" while a turn or anything in the background runs, and "idle" otherwise.
+  #
+  # A message asks the user when it ends with a question, marks one with ❓, or has a
+  # progress line that is "waiting on your …". Text that ends in stop_reason "tool_use" is
+  # a note between two steps, not the end of the turn. An interrupt, a local command such
+  # as /rename and the summary of a compaction are written as user entries, yet none of
+  # them starts any work. The turn_duration entry closes a turn and counts the background
+  # agents and workflows that will resume the session when they finish.
+  read -r state agents < <(tail -n 200 "$transcript" \
+    | jq -nRr '
+        def asks: [splits("\n") | select(test("\\S"))]
+          | any(.[]; test("^\\s*❓")
+                or test("^[\\s*`]*[0-9]{1,3}% done.*waiting (on|for) [^.]*\\byour?\\b"; "i"))
+            or (.[-1] // "" | test("\\?[\\s*_`\")]*$"));
+        reduce (inputs | fromjson?) as $row ({state: "stopped", rest: "stopped", agents: 0};
+          if $row.subtype == "turn_duration" then
+            .agents = ($row.pendingBackgroundAgentCount // 0) + ($row.pendingWorkflowCount // 0)
+            | .rest = (if .state == "waiting" then "waiting" else "stopped" end)
+            | .state = .rest
+          elif $row.isCompactSummary then .
+          elif $row.type == "assistant" or $row.type == "user" then
+            ($row.message.content
+              | if type == "array" then last // {} else {type: "text", text: .} end) as $last
+            | ($last.text // "") as $text
+            | if $row.type == "assistant" then
+                .agents = 0
+                | if $last.name == "AskUserQuestion" then .state = "waiting"
+                  elif $last.type == "text" and $row.message.stop_reason != "tool_use" then
+                    .rest = (if $text | asks then "waiting" else "stopped" end) | .state = .rest
+                  else .state = "working" end
+              elif $text | test("^\\[Request interrupted") then .rest = "stopped" | .state = .rest
+              elif $text | test("^\\s*<local-command-stdout>") then .state = .rest
+              else .state = "working" end
+          else . end)
+        | "\(.state) \(.agents)"' 2>/dev/null)
+
   # The transcript does not record an open permission prompt; claude-tmux-status flags it
   # with the time it opened. No hook reports the user's answer, so the flag outlives it by
   # as long as the approved call runs: the prompt is over once a call has started since
   # then and no call is left unstarted.
-  if [ "$state" = working ] && [ -n "$TMUX_PANE" ]; then
-    opened=$(tmux show -pqv -t "$TMUX_PANE" @claude_prompt 2>/dev/null)
-    if [ -n "$opened" ]; then
-      state=$(tail -n 200 "$transcript" \
-        | jq -nRr --argjson opened "$opened" '[inputs | fromjson?] as $rows
-            | [$rows[] | select(.type == "call-started")] as $started
-            | [$rows[] | .message?.content? | arrays | .[]] as $parts
-            | ([$parts[] | select(.type == "tool_use") | .id]
-                - [$started[].toolUseId] - [$parts[] | .tool_use_id? // empty]) as $unstarted
-            | if $unstarted == [] and any($started[];
-                (.timestamp | sub("\\.[0-9]+"; "") | fromdate) >= $opened)
-              then "working" else "waiting" end' 2>/dev/null)
-      state=${state:-waiting}
-    fi
+  opened=""
+  [ -n "$TMUX_PANE" ] && opened=$(tmux show -pqv -t "$TMUX_PANE" @claude_prompt 2>/dev/null)
+  if [ "$state" = working ] && [ -n "$opened" ]; then
+    state=$(tail -n 200 "$transcript" \
+      | jq -nRr --argjson opened "$opened" '[inputs | fromjson?] as $rows
+          | [$rows[] | select(.type == "call-started")] as $started
+          | [$rows[] | .message?.content? | arrays | .[]] as $parts
+          | ([$parts[] | select(.type == "tool_use") | .id]
+              - [$started[].toolUseId] - [$parts[] | .tool_use_id? // empty]) as $unstarted
+          | if $unstarted == [] and any($started[];
+              (.timestamp | sub("\\.[0-9]+"; "") | fromdate) >= $opened)
+            then "working" else "waiting" end' 2>/dev/null)
+    state=${state:-waiting}
   fi
-  # A stopped session needs nothing from the user when its progress line says that the rest
-  # waits on a pull request's reviewers or checks: "95% done, waiting on review". A line
-  # with "you" or "your" in its reason asks the user for something as well.
+
+  running=""
   if [ "$state" = stopped ]; then
-    state=waiting
-    reason=$(printf '%s' "$report" | grep -oiE 'waiting (on|for) .*')
-    if ! printf '%s' "$reason" | grep -qiwE 'you|your'; then
-      held=$(printf '%s' "$reason" | grep -oiwE 'review|CI|checks|Bugbot|merge' | head -n 1)
-      [ -n "$held" ] && state="held $held"
+    # turn_duration has no count for background shells and listeners (Monitor), so match each
+    # launch to its finish notification or TaskStop result. A listener also ends by itself
+    # at its timeout. An agent that waits on its own background work is reported as
+    # completed and left out of the count of turn_duration, yet it goes on by itself.
+    read -r shells listeners parked < <(grep -E '"backgroundTaskId":"|"timeoutMs":|<task-notification>|"task_type":"' "$transcript" \
+      | jq -nRr '[inputs | fromjson?
+            | (.toolUseResult | objects | {shell: .backgroundTaskId}, {ended: .task_id}),
+              (select((.toolUseResult | objects | .timeoutMs) and (.toolUseResult.persistent
+                  or (.timestamp | sub("\\.[0-9]+"; "") | fromdate) + .toolUseResult.timeoutMs / 1000 > now))
+                | {listener: .toolUseResult.taskId}),
+              (select(.type == "queue-operation" and .operation == "enqueue")
+                | .content | strings | select(contains("<status>"))
+                | {ended: scan("<task-id>([^<]+)</task-id>")[0],
+                   parked: contains("is waiting on its own background work</summary>")})]
+          | map(select(.ended)) as $ends
+          | (reduce $ends[] as $end ({}; .[$end.ended] = $end.parked) | map(select(.)) | length) as $parked
+          | [map(.shell // empty), map(.listener // empty)]
+          | map(. - ($ends | map(.ended)) | length) + [$parked] | join(" ")' 2>/dev/null)
+    ((${agents:-0} == 0)) && agents=$parked
+    # A dev server never finishes, so at 100% shells are ignored.
+    [ "${percent:-0}" -eq 100 ] && shells=0
+    for kind in agents shells listeners; do
+      ((${(P)kind:-0} > 0)) && running+=" · $kind ${(P)kind}"
+    done
+    if [ -n "$opened" ] && ((${agents:-0} > 0)); then
+      # The end of a turn clears the flag, so this prompt is a background agent's.
+      state=waiting
+    elif [ -n "$running" ]; then
+      state=working
+    else
+      state=idle
     fi
   fi
-  # Neither does one whose task is at 100%.
-  [ "$state" = waiting ] && [ "${percent:-0}" -eq 100 ] && state=idle
+
   # Claude Code dims text that has no color of its own, so each state is a bold badge:
-  # black on orange for waiting on the user, white on blue for working or for running
-  # agents and shells, black on green when nothing is needed from the user. The black is
-  # 232, because the Catppuccin terminal theme redefines 16 as peach.
+  # black on orange for waiting, white on blue for working, black on green for idle. The
+  # black is 232, because the Catppuccin terminal theme redefines 16 as peach.
   case "$state" in
     idle) label="✓ idle" color="38;5;232;48;5;76" ;;
-    held*) label="✓ waiting on ${state#held }" color="38;5;232;48;5;76" ;;
     waiting) label="✋ waiting for you" color="38;5;232;48;5;214" ;;
-    working) label="⏳ working" color="38;5;231;48;5;26" ;;
-    agents*) label="⏳ agents running: ${state#agents }" color="38;5;231;48;5;26" ;;
-    shells*) label="⏳ shells running: ${state#shells }" color="38;5;231;48;5;26" ;;
+    working) label="⏳ working$running" color="38;5;231;48;5;26" ;;
   esac
   [ -n "$label" ] && progress+=$'\033[1;'"${color}m ${(U)label} "$'\033[0m │ '
 fi
