@@ -13,7 +13,8 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "zsh ~/.claude/statusline-command.zsh"
+    "command": "zsh ~/.claude/statusline-command.zsh",
+    "refreshInterval": 5
   },
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": true,

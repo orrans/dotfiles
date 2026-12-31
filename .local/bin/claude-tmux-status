@@ -3,7 +3,8 @@
 # tmux pane:
 #
 #   @claude_tasks   "██░░░░░░░░ 20%" (unset when the session has no tasks)
-#   @claude_prompt  1 while a permission prompt or dialog is open
+#   @claude_prompt  when a permission prompt or dialog opened, in epoch seconds; it stays
+#                   set until the call ends, since no hook reports the user's answer
 #
 # The state on the pane border, @claude_status, belongs to
 # .claude/statusline-command.zsh, so that the border and the status line agree. This
@@ -31,7 +32,7 @@ setp() { tmux set -p -t "$TMUX_PANE" "$@" 2>/dev/null; }
 unsetp() { tmux set -p -u -t "$TMUX_PANE" "$1" 2>/dev/null; }
 
 prompt_opened() {
-  setp @claude_prompt 1
+  setp @claude_prompt "$(date +%s)"
   setp @claude_status "✋ waiting for you"
 }
 

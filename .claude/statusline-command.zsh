@@ -68,16 +68,18 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
           else select(.type == "user" or .type == "assistant")
         | (.message.content | if type == "array" then (last // {}) else {type: "text", text: .} end) as $last
         | if .type == "assistant" then
-            if ($last.type == "text" and .message.stop_reason != "tool_use")
-               or $last.name == "AskUserQuestion" then "waiting" else "working" end
-          elif ($last.text // "" | test("^\\[Request interrupted|^\\s*<local-command-stdout>")) then "waiting"
+            if $last.name == "AskUserQuestion" then "waiting"
+            elif $last.type == "text" and .message.stop_reason != "tool_use" then "stopped"
+            else "working" end
+          elif ($last.text // "" | test("^\\[Request interrupted")) then "waiting"
+          elif ($last.text // "" | test("^\\s*<local-command-stdout>")) then "stopped"
           else "working" end end' 2>/dev/null \
     | tail -n 1)
   # turn_duration has no count for background shells, so match each launch to its finish
   # notification or TaskStop result. A dev server never finishes, so at 100% shells are
   # ignored and the session counts as idle.
   if [ "$state" = ended ]; then
-    state=waiting
+    state=stopped
     if [ "${percent:-0}" -lt 100 ]; then
       shells=$(grep -E '"backgroundTaskId":"|<task-notification>|"task_type":"local_bash"' "$transcript" \
         | jq -nR '[inputs | fromjson?
@@ -88,17 +90,45 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
       ((${shells:-0} > 0)) && state="shells $shells"
     fi
   fi
-  # The transcript does not record an open permission prompt; claude-tmux-status flags it.
-  [ "$state" = working ] && [ -n "$TMUX_PANE" ] \
-    && [ -n "$(tmux show -pqv -t "$TMUX_PANE" @claude_prompt 2>/dev/null)" ] && state=waiting
-  # Claude Code dims text that has no color of its own, so each state is a bold badge:
-  # black on orange for waiting, white on blue for working or for running agents and
-  # shells, black on green for idle. The black is 232, because the Catppuccin terminal
-  # theme redefines 16 as peach.
-  # A stopped session whose task is at 100% needs nothing from the user.
+  # The transcript does not record an open permission prompt; claude-tmux-status flags it
+  # with the time it opened. No hook reports the user's answer, so the flag outlives it by
+  # as long as the approved call runs: the prompt is over once a call has started since
+  # then and no call is left unstarted.
+  if [ "$state" = working ] && [ -n "$TMUX_PANE" ]; then
+    opened=$(tmux show -pqv -t "$TMUX_PANE" @claude_prompt 2>/dev/null)
+    if [ -n "$opened" ]; then
+      state=$(tail -n 200 "$transcript" \
+        | jq -nRr --argjson opened "$opened" '[inputs | fromjson?] as $rows
+            | [$rows[] | select(.type == "call-started")] as $started
+            | [$rows[] | .message?.content? | arrays | .[]] as $parts
+            | ([$parts[] | select(.type == "tool_use") | .id]
+                - [$started[].toolUseId] - [$parts[] | .tool_use_id? // empty]) as $unstarted
+            | if $unstarted == [] and any($started[];
+                (.timestamp | sub("\\.[0-9]+"; "") | fromdate) >= $opened)
+              then "working" else "waiting" end' 2>/dev/null)
+      state=${state:-waiting}
+    fi
+  fi
+  # A stopped session needs nothing from the user when its progress line says that the rest
+  # waits on a pull request's reviewers or checks: "95% done, waiting on review". A line
+  # with "you" or "your" in its reason asks the user for something as well.
+  if [ "$state" = stopped ]; then
+    state=waiting
+    reason=$(printf '%s' "$report" | grep -oiE 'waiting (on|for) .*')
+    if ! printf '%s' "$reason" | grep -qiwE 'you|your'; then
+      held=$(printf '%s' "$reason" | grep -oiwE 'review|CI|checks|Bugbot|merge' | head -n 1)
+      [ -n "$held" ] && state="held $held"
+    fi
+  fi
+  # Neither does one whose task is at 100%.
   [ "$state" = waiting ] && [ "${percent:-0}" -eq 100 ] && state=idle
+  # Claude Code dims text that has no color of its own, so each state is a bold badge:
+  # black on orange for waiting on the user, white on blue for working or for running
+  # agents and shells, black on green when nothing is needed from the user. The black is
+  # 232, because the Catppuccin terminal theme redefines 16 as peach.
   case "$state" in
     idle) label="✓ idle" color="38;5;232;48;5;76" ;;
+    held*) label="✓ waiting on ${state#held }" color="38;5;232;48;5;76" ;;
     waiting) label="✋ waiting for you" color="38;5;232;48;5;214" ;;
     working) label="⏳ working" color="38;5;231;48;5;26" ;;
     agents*) label="⏳ agents running: ${state#agents }" color="38;5;231;48;5;26" ;;
