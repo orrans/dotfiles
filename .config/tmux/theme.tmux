@@ -87,13 +87,15 @@ setw -g pane-border-lines single
 # close: 
 
 # NOTE Window Status
-# A tab gets a hand while any of its panes holds a Claude session that waits for the user; #{P:}
-# walks the panes of the window being drawn. A background tab also turns yellow, the one of the
-# waiting badge in .claude/statusline-command.zsh; the current tab keeps its color, since the user
-# is already there. The hand is a font glyph, which takes the color of the tab's text; the ✋ emoji
-# keeps its own yellow.
+# A tab gets a hand while any of its panes holds a Claude session that waits for the user, and an
+# hourglass while any holds one that works; #{P:} walks the panes of the window being drawn. Only
+# the hand turns a background tab yellow, the one of the waiting badge in
+# .claude/statusline-command.zsh; the current tab keeps its color, since the user is already there.
+# Both icons are font glyphs, which take the color of the tab's text; the ✋ and ⏳ emoji keep
+# their own.
 set -g "@claude_waiting" "#{P:#{?#{m:✋*,#{@claude_status}},1,}}"
-set -g "@tab_icon" "#{?#{E:@claude_waiting}, 󰹆 ,}"
+set -g "@claude_working" "#{P:#{?#{m:⏳*,#{@claude_status}},1,}}"
+set -g "@tab_icon" "#{?#{E:@claude_waiting}, 󰹆 ,}#{?#{E:@claude_working}, 󰔟 ,}"
 # set -g window-status-format " #I#{?#{!=:#{window_name},Window},: #W,} "
 set -g window-status-format "#[reverse]#I#{?#{!=:#{window_name},Window}, #[noreverse] #W,}#{E:@tab_icon}#[fg=#{@thm_surface_0},bg=#{@thm_bg}]"
 set -g window-status-style "bg=#{@thm_surface_0},fg=#{?#{E:@claude_waiting},colour214,#{@thm_teal}}"
