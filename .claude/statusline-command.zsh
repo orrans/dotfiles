@@ -96,8 +96,9 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
 
   # The transcript does not record an open permission prompt; claude-tmux-status flags it
   # with the time it opened. No hook reports the user's answer, so the flag outlives it by
-  # as long as the approved call runs: the prompt is over once a call has started since
-  # then and no call is left unstarted.
+  # as long as the approved call runs: the prompt is over once a call that started since
+  # then is running, or has ended with no call left unstarted. An unstarted call next to a
+  # running one is only queued behind it.
   opened=""
   [ -n "$TMUX_PANE" ] && opened=$(tmux show -pqv -t "$TMUX_PANE" @claude_prompt 2>/dev/null)
   if [ "$state" = working ] && [ -n "$opened" ]; then
@@ -105,10 +106,12 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
       | jq -nRr --argjson opened "$opened" '[inputs | fromjson?] as $rows
           | [$rows[] | select(.type == "call-started")] as $started
           | [$rows[] | .message?.content? | arrays | .[]] as $parts
+          | [$parts[] | .tool_use_id? // empty] as $ended
           | ([$parts[] | select(.type == "tool_use") | .id]
-              - [$started[].toolUseId] - [$parts[] | .tool_use_id? // empty]) as $unstarted
-          | if $unstarted == [] and any($started[];
-              (.timestamp | sub("\\.[0-9]+"; "") | fromdate) >= $opened)
+              - [$started[].toolUseId] - $ended) as $unstarted
+          | if any($started[];
+              (.timestamp | sub("\\.[0-9]+"; "") | fromdate) >= $opened
+              and ($unstarted == [] or [.toolUseId] - $ended != []))
             then "working" else "waiting" end' 2>/dev/null)
     state=${state:-waiting}
   fi
